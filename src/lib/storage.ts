@@ -21,9 +21,9 @@ let memorySettings: SiteSettings | null = null;
 let lastProductsFetchTime = 0;
 let lastSettingsFetchTime = 0;
 
-// Cache TTL configuration
-export const PRODUCTS_CACHE_TTL_MS = 60 * 1000; // 60 seconds
-export const SETTINGS_CACHE_TTL_MS = 300 * 1000; // 5 minutes
+// Cache TTL configuration (short TTL so serverless instances stay fresh with Supabase)
+export const PRODUCTS_CACHE_TTL_MS = 5 * 1000; // 5 seconds
+export const SETTINGS_CACHE_TTL_MS = 5 * 1000; // 5 seconds
 
 // In-flight request coalescing to prevent thundering herd / duplicate concurrent queries
 let activeProductsPromise: Promise<Product[]> | null = null;
@@ -101,7 +101,7 @@ export async function loadProductsAsync(forceRefresh: boolean = false): Promise<
       // 1. Primary: Supabase REST API (Port 443 HTTPS)
       try {
         const supabaseProducts = await fetchProductsFromSupabase();
-        if (supabaseProducts && Array.isArray(supabaseProducts) && supabaseProducts.length > 0) {
+        if (supabaseProducts && Array.isArray(supabaseProducts)) {
           memoryProducts = supabaseProducts;
           lastProductsFetchTime = Date.now();
           return supabaseProducts;
@@ -464,8 +464,8 @@ export async function saveSettingsPersistent(settings: SiteSettings): Promise<Si
     errors.push(`Supabase settings write error: ${e?.message || e}`);
   }
 
-  // 2. Secondary: Prisma PostgreSQL
-  if (process.env.DATABASE_URL) {
+  // 2. Secondary: Prisma PostgreSQL (only if Supabase REST failed)
+  if (!persistentSaveSucceeded && process.env.DATABASE_URL) {
     try {
       await prisma.siteSetting.upsert({
         where: { id: 'default' },

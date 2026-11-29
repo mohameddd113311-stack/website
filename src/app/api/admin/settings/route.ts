@@ -26,13 +26,13 @@ export async function GET(request: Request) {
     );
   }
 
-  const settings = await getSiteSettingsAsync();
+  const settings = await getSiteSettingsAsync(true);
 
   return NextResponse.json(
     { success: true, settings },
     {
       headers: {
-        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+        'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
         'X-RateLimit-Limit': String(rateCheck.limit),
         'X-RateLimit-Remaining': String(rateCheck.remaining),
       },

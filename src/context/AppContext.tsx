@@ -60,15 +60,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch {}
     }
 
-    const savedSettingsTime = localStorage.getItem('ai_studio_settings_time');
-    const SETTINGS_LOCAL_CACHE_MS = 60 * 60 * 1000; // 1 hour client cache
-    const shouldFetchSettings =
-      !savedSettingsStr ||
-      !savedSettingsTime ||
-      Date.now() - Number(savedSettingsTime) > SETTINGS_LOCAL_CACHE_MS;
-
     const fetchServerSettings = () => {
-      fetch('/api/admin/settings')
+      fetch('/api/admin/settings', { cache: 'no-store' })
         .then(res => res.json())
         .then(data => {
           if (data.success && data.settings) {
@@ -85,9 +78,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         .catch(() => {});
     };
 
-    if (shouldFetchSettings) {
-      fetchServerSettings();
-    }
+    fetchServerSettings();
 
     const handleSettingsUpdated = () => {
       fetchServerSettings();

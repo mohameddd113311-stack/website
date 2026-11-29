@@ -26,14 +26,14 @@ export async function GET(request: Request) {
     );
   }
 
-  // 2. Load products (served from in-memory TTL cache with coalescing if fresh)
-  const products = await getProductsAsync();
+  // 2. Load fresh products directly from Supabase
+  const products = await getProductsAsync(true);
 
   return NextResponse.json(
     { success: true, products },
     {
       headers: {
-        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+        'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
         'X-RateLimit-Limit': String(rateCheck.limit),
         'X-RateLimit-Remaining': String(rateCheck.remaining),
       },

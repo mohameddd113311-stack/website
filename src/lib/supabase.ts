@@ -22,7 +22,11 @@ if (!supabaseKey) {
   );
 }
 
-export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseKey);
+export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseKey, {
+  global: {
+    fetch: (url, options = {}) => fetch(url, { ...options, cache: 'no-store' }),
+  },
+});
 
 export async function fetchProductsFromSupabase(): Promise<Product[] | null> {
   try {
