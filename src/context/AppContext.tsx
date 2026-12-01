@@ -60,8 +60,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch {}
     }
 
-    const fetchServerSettings = () => {
-      fetch('/api/admin/settings', { cache: 'no-store' })
+    const savedSettingsTime = localStorage.getItem('ai_studio_settings_time');
+    const SETTINGS_LOCAL_CACHE_MS = 5 * 60 * 1000; // 5 minutes client cache
+    const shouldFetchSettings =
+      !savedSettingsStr ||
+      !savedSettingsTime ||
+      Date.now() - Number(savedSettingsTime) > SETTINGS_LOCAL_CACHE_MS;
+
+    const fetchServerSettings = (fresh = false) => {
+      fetch(fresh ? '/api/admin/settings?fresh=1' : '/api/admin/settings')
         .then(res => res.json())
         .then(data => {
           if (data.success && data.settings) {
@@ -78,10 +85,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         .catch(() => {});
     };
 
-    fetchServerSettings();
+    if (shouldFetchSettings) {
+      fetchServerSettings(false);
+    }
 
     const handleSettingsUpdated = () => {
-      fetchServerSettings();
+      fetchServerSettings(true);
     };
     window.addEventListener('ai_studio_settings_updated', handleSettingsUpdated);
 

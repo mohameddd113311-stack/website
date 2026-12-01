@@ -291,7 +291,7 @@ export default function AdminDashboard({ initialProducts }: AdminDashboardProps)
       img.crossOrigin = 'anonymous';
       img.onload = () => {
         const canvas = document.createElement('canvas');
-        const maxDim = 600;
+        const maxDim = 400;
         let width = img.width;
         let height = img.height;
 
@@ -310,15 +310,22 @@ export default function AdminDashboard({ initialProducts }: AdminDashboardProps)
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.drawImage(img, 0, 0, width, height);
-          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.7);
-          setFormData(prev => ({ ...prev, imageUrl: compressedDataUrl }));
+          let compressedDataUrl = canvas.toDataURL('image/jpeg', 0.55);
+          if (compressedDataUrl.length > 60000) {
+            compressedDataUrl = canvas.toDataURL('image/jpeg', 0.35);
+          }
+          if (compressedDataUrl.length > 65000) {
+            setError('الصورة كبيرة جداً وقد تستهلك باقة Supabase. يرجى اختيار صورة جاهزة من المكتبة بالأسفل أو وضع رابط صورة مباشر.');
+          } else {
+            setFormData(prev => ({ ...prev, imageUrl: compressedDataUrl }));
+          }
         } else {
-          setFormData(prev => ({ ...prev, imageUrl: rawResult }));
+          setError('تعذر ضغط الصورة. يرجى اختيار صورة جاهزة أو وضع رابط مباشر.');
         }
         setUploadingImage(false);
       };
       img.onerror = () => {
-        setFormData(prev => ({ ...prev, imageUrl: rawResult }));
+        setError('تعذر قراءة الصورة. يرجى اختيار صورة من المكتبة بالأسفل أو وضع رابط مباشر.');
         setUploadingImage(false);
       };
       img.src = rawResult;
@@ -939,12 +946,45 @@ export default function AdminDashboard({ initialProducts }: AdminDashboardProps)
                   <div>
                     <label className="block text-[11px] text-slate-400 mb-1">أو كتابة رابط صورة مباشر</label>
                     <input
-                      type="url"
+                      type="text"
                       value={formData.imageUrl}
                       onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                      placeholder="https://example.com/image.jpg"
+                      placeholder="/images/products/gemini-pro.jpg أو https://..."
                       className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white text-xs focus:border-cyan-400"
                     />
+                  </div>
+                </div>
+
+                {/* Quick Static Image Presets (Zero Supabase Egress!) */}
+                <div className="pt-1">
+                  <span className="block text-[11px] text-emerald-400 font-semibold mb-2">
+                    أو اختر صورة سريعة جاهزة (تعمل فوراً بدون استهلاك باقة Supabase):
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: 'ChatGPT مشترك', url: '/images/products/chatgpt-shared.jpg' },
+                      { label: 'ChatGPT خاص', url: '/images/products/chatgpt-private.jpg' },
+                      { label: 'Gemini Pro', url: '/images/products/gemini-pro.jpg' },
+                      { label: 'Claude Pro', url: '/images/products/claude-pro.jpg' },
+                      { label: 'Super Grok', url: '/images/products/super-grok.jpg' },
+                      { label: 'Canva Pro', url: '/images/products/canva-pro.jpg' },
+                      { label: 'CapCut Pro', url: '/images/products/capcut-pro.jpg' },
+                      { label: 'Adobe', url: '/images/products/adobe-all.jpg' },
+                      { label: 'Duolingo', url: '/images/products/duolingo.jpg' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.url}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, imageUrl: preset.url })}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-all ${
+                          formData.imageUrl === preset.url
+                            ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300'
+                            : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-purple-500/50'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
 

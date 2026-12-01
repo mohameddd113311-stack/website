@@ -28,6 +28,11 @@ export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseKey, {
   },
 });
 
+let lastSupabaseError: string | null = null;
+export function getLastSupabaseError(): string | null {
+  return lastSupabaseError;
+}
+
 export async function fetchProductsFromSupabase(): Promise<Product[] | null> {
   try {
     const { data, error } = await supabase
@@ -66,7 +71,14 @@ export async function fetchProductsFromSupabase(): Promise<Product[] | null> {
 }
 
 export async function saveProductToSupabase(product: Product): Promise<boolean> {
+  lastSupabaseError = null;
   try {
+    // Prevent giant base64 images from exhausting Supabase egress quota
+    if (product.imageUrl && product.imageUrl.startsWith('data:image/') && product.imageUrl.length > 65000) {
+      lastSupabaseError = 'حجم الصورة كبير جداً. يرجى اختيار صورة من الصور الجاهزة بالأسفل أو رابط صورة مباشر لتجنب استهلاك باقة Supabase.';
+      return false;
+    }
+
     const payload = {
       id: product.id,
       name: product.name,
@@ -88,25 +100,30 @@ export async function saveProductToSupabase(product: Product): Promise<boolean> 
 
     const { error } = await supabase.from('products').upsert(payload, { onConflict: 'id' });
     if (error) {
+      lastSupabaseError = `${error.message}${error.code ? ` (code: ${error.code})` : ''}`;
       console.error("Supabase product upsert error:", error?.message, "code:", error?.code, "detail:", error?.details);
       return false;
     }
     return true;
-  } catch (e) {
+  } catch (e: any) {
+    lastSupabaseError = e?.message || String(e);
     console.warn("Supabase product upsert exception:", e);
     return false;
   }
 }
 
 export async function deleteProductFromSupabase(id: string): Promise<boolean> {
+  lastSupabaseError = null;
   try {
     const { error } = await supabase.from('products').delete().eq('id', id);
     if (error) {
+      lastSupabaseError = `${error.message}${error.code ? ` (code: ${error.code})` : ''}`;
       console.error("Supabase product delete error:", error?.message, "code:", error?.code);
       return false;
     }
     return true;
-  } catch (e) {
+  } catch (e: any) {
+    lastSupabaseError = e?.message || String(e);
     console.warn("Supabase product delete exception:", e);
     return false;
   }

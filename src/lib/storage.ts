@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { unstable_cache, revalidateTag } from 'next/cache';
 import { Product, INITIAL_PRODUCTS } from './products';
 import { SiteSettings, DEFAULT_SETTINGS } from './settings';
 import { prisma } from './db';
@@ -21,9 +22,21 @@ let memorySettings: SiteSettings | null = null;
 let lastProductsFetchTime = 0;
 let lastSettingsFetchTime = 0;
 
-// Cache TTL configuration (short TTL so serverless instances stay fresh with Supabase)
-export const PRODUCTS_CACHE_TTL_MS = 5 * 1000; // 5 seconds
-export const SETTINGS_CACHE_TTL_MS = 5 * 1000; // 5 seconds
+// Cache TTL configuration: 1 hour Vercel Data Cache (invalidated immediately on admin edit via revalidateTag)
+export const PRODUCTS_CACHE_TTL_MS = 60 * 1000; // 60 seconds in-memory fallback
+export const SETTINGS_CACHE_TTL_MS = 60 * 1000; // 60 seconds in-memory fallback
+
+const getCachedSupabaseProducts = unstable_cache(
+  async () => await fetchProductsFromSupabase(),
+  ['supabase-products-v1'],
+  { revalidate: 3600, tags: ['products'] }
+);
+
+const getCachedSupabaseSettings = unstable_cache(
+  async () => await fetchSettingsFromSupabase(),
+  ['supabase-settings-v1'],
+  { revalidate: 3600, tags: ['settings'] }
+);
 
 // In-flight request coalescing to prevent thundering herd / duplicate concurrent queries
 let activeProductsPromise: Promise<Product[]> | null = null;
@@ -31,10 +44,18 @@ let activeSettingsPromise: Promise<SiteSettings> | null = null;
 
 export function invalidateProductsCache() {
   lastProductsFetchTime = 0;
+  memoryProducts = null;
+  try {
+    revalidateTag('products');
+  } catch {}
 }
 
 export function invalidateSettingsCache() {
   lastSettingsFetchTime = 0;
+  memorySettings = null;
+  try {
+    revalidateTag('settings');
+  } catch {}
 }
 
 export function updateProductsMemoryCache(products: Product[]) {
@@ -98,9 +119,11 @@ export async function loadProductsAsync(forceRefresh: boolean = false): Promise<
 
   activeProductsPromise = (async () => {
     try {
-      // 1. Primary: Supabase REST API (Port 443 HTTPS)
+      // 1. Primary: Supabase REST API (Cached in Vercel Data Cache for 1h unless forceRefresh)
       try {
-        const supabaseProducts = await fetchProductsFromSupabase();
+        const supabaseProducts = forceRefresh
+          ? await fetchProductsFromSupabase()
+          : await getCachedSupabaseProducts();
         if (supabaseProducts && Array.isArray(supabaseProducts)) {
           memoryProducts = supabaseProducts;
           lastProductsFetchTime = Date.now();
@@ -280,7 +303,9 @@ export async function upsertSingleProduct(product: Product): Promise<boolean> {
 
   // Save only this one product to Supabase
   const ok = await saveProductToSupabase(productWithTimestamp);
-  if (!ok) {
+  if (ok) {
+    invalidateProductsCache();
+  } else {
     console.error('upsertSingleProduct: Supabase save failed for', product.id);
   }
 
@@ -308,7 +333,9 @@ export async function deleteSingleProduct(id: string): Promise<boolean> {
 
   // Delete only this one product from Supabase
   const ok = await deleteProductFromSupabase(id);
-  if (!ok) {
+  if (ok) {
+    invalidateProductsCache();
+  } else {
     console.error('deleteSingleProduct: Supabase delete failed for', id);
   }
 
@@ -339,9 +366,11 @@ export async function loadSettingsAsync(forceRefresh: boolean = false): Promise<
 
   activeSettingsPromise = (async () => {
     try {
-      // 1. Supabase REST API
+      // 1. Supabase REST API (Cached in Vercel Data Cache for 1h unless forceRefresh)
       try {
-        const supabaseSettings = await fetchSettingsFromSupabase();
+        const supabaseSettings = forceRefresh
+          ? await fetchSettingsFromSupabase()
+          : await getCachedSupabaseSettings();
         if (supabaseSettings) {
           memorySettings = supabaseSettings;
           lastSettingsFetchTime = Date.now();

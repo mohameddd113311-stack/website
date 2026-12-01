@@ -26,14 +26,19 @@ export async function GET(request: Request) {
     );
   }
 
-  // 2. Load fresh products directly from Supabase
-  const products = await getProductsAsync(true);
+  const { searchParams } = new URL(request.url);
+  const isFresh = searchParams.get('fresh') === '1';
+
+  // 2. Load products (uses Vercel Data Cache to protect Supabase quota, unless ?fresh=1)
+  const products = await getProductsAsync(isFresh);
 
   return NextResponse.json(
     { success: true, products },
     {
       headers: {
-        'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+        'Cache-Control': isFresh
+          ? 'no-store, no-cache, must-revalidate, max-age=0'
+          : 'public, s-maxage=120, stale-while-revalidate=300',
         'X-RateLimit-Limit': String(rateCheck.limit),
         'X-RateLimit-Remaining': String(rateCheck.remaining),
       },

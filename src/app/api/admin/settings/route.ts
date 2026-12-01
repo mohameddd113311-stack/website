@@ -26,13 +26,18 @@ export async function GET(request: Request) {
     );
   }
 
-  const settings = await getSiteSettingsAsync(true);
+  const { searchParams } = new URL(request.url);
+  const isFresh = searchParams.get('fresh') === '1';
+
+  const settings = await getSiteSettingsAsync(isFresh);
 
   return NextResponse.json(
     { success: true, settings },
     {
       headers: {
-        'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+        'Cache-Control': isFresh
+          ? 'no-store, no-cache, must-revalidate, max-age=0'
+          : 'public, s-maxage=300, stale-while-revalidate=600',
         'X-RateLimit-Limit': String(rateCheck.limit),
         'X-RateLimit-Remaining': String(rateCheck.remaining),
       },

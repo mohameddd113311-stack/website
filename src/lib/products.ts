@@ -333,6 +333,7 @@ import {
   upsertSingleProduct,
   deleteSingleProduct,
 } from './storage';
+import { getLastSupabaseError } from './supabase';
 
 export { invalidateProductsCache, upsertSingleProduct, deleteSingleProduct };
 
@@ -396,7 +397,10 @@ export async function addProductAsync(productData: Omit<Product, 'id' | 'created
   };
   // Fast: upsert only the new product to Supabase, no need to reload all products
   const ok = await upsertSingleProduct(newProduct);
-  if (!ok) throw new Error('Failed to save new product to Supabase');
+  if (!ok) {
+    const detail = getLastSupabaseError();
+    throw new Error(detail ? `فشل الحفظ في Supabase: ${detail}` : 'Failed to save new product to Supabase');
+  }
   return newProduct;
 }
 
@@ -446,7 +450,10 @@ export async function updateProductAsync(id: string, productData: Partial<Produc
 
   // Fast: upsert only the changed product, not all products
   const ok = await upsertSingleProduct(updatedProduct);
-  if (!ok) throw new Error('Failed to update product in Supabase');
+  if (!ok) {
+    const detail = getLastSupabaseError();
+    throw new Error(detail ? `فشل التعديل في Supabase: ${detail}` : 'Failed to update product in Supabase');
+  }
   return updatedProduct;
 }
 

@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0; // Fresh products on demand
 
 export default async function HomePage() {
-  const products = (await getProductsAsync(true)).filter(p => p.active !== false);
+  const products = (await getProductsAsync(false)).filter(p => p.active !== false);
 
   return (
     <div className="space-y-12">

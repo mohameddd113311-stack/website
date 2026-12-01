@@ -15,9 +15,9 @@ export default function ProductsSection({ initialProducts }: ProductsSectionProp
   const { t } = useApp();
   const [products, setProducts] = useState<Product[]>(initialProducts);
 
-  const syncProductsFromSources = async () => {
+  const syncProductsFromSources = async (fresh: boolean = false) => {
     try {
-      const res = await fetch('/api/products', { cache: 'no-store' });
+      const res = await fetch(fresh ? '/api/products?fresh=1' : '/api/products', { cache: 'no-store' });
       const data = await res.json();
 
       if (data.success && Array.isArray(data.products) && data.products.length > 0) {
@@ -43,7 +43,7 @@ export default function ProductsSection({ initialProducts }: ProductsSectionProp
     }
 
     const handleUpdate = () => {
-      syncProductsFromSources();
+      syncProductsFromSources(true);
     };
 
     window.addEventListener('ai_studio_data_changed', handleUpdate);
