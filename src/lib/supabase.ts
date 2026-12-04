@@ -2,16 +2,21 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Product } from './products';
 import { SiteSettings } from './settings';
 
-const supabaseUrl =
+const FALLBACK_SUPABASE_URL = 'https://fcerrorhqphaggnqyyiu.supabase.co';
+const FALLBACK_SUPABASE_KEY = 'sb_publishable_dRMbXNN3PaDsQYZXRh4axw_YwyfO5wF';
+
+const supabaseUrl = (
   process.env.NEXT_PUBLIC_SUPABASE_URL ||
   process.env.SUPABASE_URL ||
-  'https://fcerrorhqphaggnqyyiu.supabase.co';
+  FALLBACK_SUPABASE_URL
+).trim();
 
-const supabaseKey =
+const supabaseKey = (
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
   process.env.SUPABASE_ANON_KEY ||
-  'sb_publishable_dRMbXNN3PaDsQYZXRh4axw_YwyfO5wF';
+  FALLBACK_SUPABASE_KEY
+).trim();
 
 if (!supabaseKey) {
   console.error("CRITICAL: No Supabase key found! Set SUPABASE_SERVICE_ROLE_KEY in your environment variables.");
@@ -22,11 +27,37 @@ if (!supabaseKey) {
   );
 }
 
+const noStoreFetch = (url: RequestInfo | URL, options: RequestInit = {}) =>
+  fetch(url, { ...options, cache: 'no-store' });
+
 export const supabase: SupabaseClient = createClient(supabaseUrl, supabaseKey, {
-  global: {
-    fetch: (url, options = {}) => fetch(url, { ...options, cache: 'no-store' }),
-  },
+  global: { fetch: noStoreFetch },
 });
+
+const fallbackSupabase: SupabaseClient = createClient(FALLBACK_SUPABASE_URL, FALLBACK_SUPABASE_KEY, {
+  global: { fetch: noStoreFetch },
+});
+
+function isAuthKeyError(error: any): boolean {
+  const msg = String(error?.message || error || '').toLowerCase();
+  return (
+    msg.includes('api key') ||
+    msg.includes('unregistered') ||
+    msg.includes('jwt') ||
+    msg.includes('invalid key')
+  );
+}
+
+async function runWithFallback<T extends { error: any }>(
+  op: (client: SupabaseClient) => Promise<T>
+): Promise<T> {
+  const res = await op(supabase);
+  if (res.error && isAuthKeyError(res.error) && (supabaseUrl !== FALLBACK_SUPABASE_URL || supabaseKey !== FALLBACK_SUPABASE_KEY)) {
+    console.warn("Primary Supabase env key failed with auth error, retrying with verified fallback key...");
+    return await op(fallbackSupabase);
+  }
+  return res;
+}
 
 let lastSupabaseError: string | null = null;
 export function getLastSupabaseError(): string | null {
@@ -35,10 +66,12 @@ export function getLastSupabaseError(): string | null {
 
 export async function fetchProductsFromSupabase(): Promise<Product[] | null> {
   try {
-    const { data, error } = await supabase
-      .from('products')
-      .select('*')
-      .order('created_at', { ascending: false });
+    const { data, error } = await runWithFallback(async (client) =>
+      await client
+        .from('products')
+        .select('*')
+        .order('created_at', { ascending: false })
+    );
 
     if (error || !data) {
       console.error("Supabase products fetch error:", error?.message || error, "code:", error?.code);
@@ -98,7 +131,9 @@ export async function saveProductToSupabase(product: Product): Promise<boolean> 
       updated_at: new Date().toISOString(),
     };
 
-    const { error } = await supabase.from('products').upsert(payload, { onConflict: 'id' });
+    const { error } = await runWithFallback(async (client) =>
+      await client.from('products').upsert(payload, { onConflict: 'id' })
+    );
     if (error) {
       lastSupabaseError = `${error.message}${error.code ? ` (code: ${error.code})` : ''}`;
       console.error("Supabase product upsert error:", error?.message, "code:", error?.code, "detail:", error?.details);
@@ -115,7 +150,9 @@ export async function saveProductToSupabase(product: Product): Promise<boolean> 
 export async function deleteProductFromSupabase(id: string): Promise<boolean> {
   lastSupabaseError = null;
   try {
-    const { error } = await supabase.from('products').delete().eq('id', id);
+    const { error } = await runWithFallback(async (client) =>
+      await client.from('products').delete().eq('id', id)
+    );
     if (error) {
       lastSupabaseError = `${error.message}${error.code ? ` (code: ${error.code})` : ''}`;
       console.error("Supabase product delete error:", error?.message, "code:", error?.code);
@@ -131,11 +168,13 @@ export async function deleteProductFromSupabase(id: string): Promise<boolean> {
 
 export async function fetchSettingsFromSupabase(): Promise<SiteSettings | null> {
   try {
-    const { data, error } = await supabase
-      .from('site_settings')
-      .select('*')
-      .eq('id', 'default')
-      .single();
+    const { data, error } = await runWithFallback(async (client) =>
+      await client
+        .from('site_settings')
+        .select('*')
+        .eq('id', 'default')
+        .single()
+    );
 
     if (error || !data) return null;
 
@@ -160,7 +199,9 @@ export async function saveSettingsToSupabase(settings: SiteSettings): Promise<bo
       updated_at: new Date().toISOString(),
     };
 
-    const { error } = await supabase.from('site_settings').upsert(payload, { onConflict: 'id' });
+    const { error } = await runWithFallback(async (client) =>
+      await client.from('site_settings').upsert(payload, { onConflict: 'id' })
+    );
     if (error) {
       console.error("Supabase settings upsert error:", error?.message, "code:", error?.code, "detail:", error?.details);
       return false;
