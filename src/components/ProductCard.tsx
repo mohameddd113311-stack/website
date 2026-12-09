@@ -24,6 +24,10 @@ export default function ProductCard({ product }: ProductCardProps) {
       ? t.productCard.yearly
       : product.billingPeriod;
 
+  const isOutOfStock =
+    product.stockQuantity === 0 ||
+    Boolean(product.badge && (product.badge.includes('غير متاح') || product.badge.includes('غير متوفر')));
+
   // WhatsApp Message formatted according to language & selected currency
   const defaultMsg = product.whatsappMsg || (lang === 'ar'
     ? `مرحباً AI Studio، أريد شراء اشتراك [${product.name}] بسعر ${formattedPrice} (${translatedPeriod})`
@@ -39,8 +43,17 @@ export default function ProductCard({ product }: ProductCardProps) {
           <img
             src={product.imageUrl}
             alt={product.name}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${
+              isOutOfStock ? 'grayscale opacity-50' : ''
+            }`}
           />
+          {isOutOfStock && (
+            <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+              <span className="px-4 py-1.5 rounded-full bg-rose-600/90 text-white text-xs font-extrabold border border-rose-400/50 shadow-lg">
+                {lang === 'ar' ? 'غير متوفر حالياً' : 'Currently Unavailable'}
+              </span>
+            </div>
+          )}
         </div>
       );
     }
@@ -97,11 +110,17 @@ export default function ProductCard({ product }: ProductCardProps) {
         product.popular ? 'border-2 border-purple-500/60 shadow-xl shadow-purple-950/40' : 'border border-slate-800'
       }`}
     >
-      {/* Popular Badge */}
+      {/* Popular / Status Badge */}
       {product.badge && (
         <div className={`absolute -top-3.5 ${lang === 'ar' ? 'right-6' : 'left-6'} z-20`}>
-          <span className="px-3.5 py-1 rounded-full text-xs font-extrabold bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg flex items-center gap-1.5 border border-white/20">
-            <Flame className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
+          <span
+            className={`px-3.5 py-1 rounded-full text-xs font-extrabold text-white shadow-lg flex items-center gap-1.5 border ${
+              isOutOfStock
+                ? 'bg-gradient-to-r from-rose-600 to-orange-600 border-rose-400/40'
+                : 'bg-gradient-to-r from-purple-600 to-pink-600 border-white/20'
+            }`}
+          >
+            {!isOutOfStock && <Flame className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />}
             <span>{product.badge}</span>
           </span>
         </div>
@@ -145,16 +164,22 @@ export default function ProductCard({ product }: ProductCardProps) {
         </div>
       </div>
 
-      {/* Buy Button -> WhatsApp */}
-      <a
-        href={whatsappUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="w-full btn-whatsapp-glow py-3.5 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 group/btn"
-      >
-        <MessageCircle className="w-4 h-4 group-hover/btn:scale-110 transition-transform" />
-        <span>{t.productCard.buyBtn}</span>
-      </a>
+      {/* Buy Button -> WhatsApp or Unavailable */}
+      {isOutOfStock ? (
+        <div className="w-full py-3.5 rounded-xl font-bold text-sm text-rose-300 bg-rose-950/40 border border-rose-500/30 flex items-center justify-center gap-2 cursor-not-allowed select-none">
+          <span>{lang === 'ar' ? 'غير متوفر حالياً ⚠️' : 'Currently Unavailable ⚠️'}</span>
+        </div>
+      ) : (
+        <a
+          href={whatsappUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-full btn-whatsapp-glow py-3.5 rounded-xl font-bold text-sm text-white flex items-center justify-center gap-2 group/btn"
+        >
+          <MessageCircle className="w-4 h-4 group-hover/btn:scale-110 transition-transform" />
+          <span>{t.productCard.buyBtn}</span>
+        </a>
+      )}
     </div>
   );
 }

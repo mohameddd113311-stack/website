@@ -79,7 +79,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     "category": "ذكاء اصطناعي",
     "price": "5",
     "originalPrice": "8",
-    "stockQuantity": 999,
+    "stockQuantity": 0,
     "billingPeriod": "18 شهر",
     "description": "تفعيل اشتراك Gemini Advanced / Pro عبر دعوة رسمية على حسابك الشخصي في Google لمدة 18 شهراً كاملاً.",
     "features": [
@@ -87,16 +87,17 @@ export const INITIAL_PRODUCTS: Product[] = [
       "⏳ مدة الاشتراك: 18 شهراً كاملاً",
       "وصول كامل لنماذج Gemini 1.5 Pro المتقدمة",
       "سعة تخزينية سحابية مدمجة وسرعة معالجة فائقة",
-      "🛡️ ضمان: 3 شهور"
+      "🛡️ ضمان: 3 شهور",
+      "⚠️ غير متوفر حالياً"
     ],
-    "badge": "أطول مدة ⏳",
+    "badge": "غير متوفر حالياً ⚠️",
     "popular": false,
     "imageUrl": "/images/products/gemini-pro.jpg",
     "iconType": "gemini",
-    "whatsappMsg": "مرحباً AI Studio، أريد شراء اشتراك Gemini Pro (دعوة شخصية 18 شهر) بسعر 250 جنيه",
+    "whatsappMsg": "مرحباً AI Studio، أستفسر عن توفر اشتراك Gemini Pro (دعوة شخصية 18 شهر) بسعر 250 جنيه",
     "active": true,
     "createdAt": "2026-11-17T00:00:00.000Z",
-    "updatedAt": "2026-11-17T00:00:00.000Z"
+    "updatedAt": "2026-12-09T17:15:00.000Z"
   },
   {
     "id": "gemini-pro-account",
@@ -104,7 +105,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     "category": "ذكاء اصطناعي",
     "price": "12",
     "originalPrice": "16",
-    "stockQuantity": 999,
+    "stockQuantity": 0,
     "billingPeriod": "18 شهر",
     "description": "حساب Google كامل وجاهز ومفعل باشتراك Gemini Advanced / Pro لمدة 18 شهراً، جاهز للاستخدام الفوري.",
     "features": [
@@ -112,16 +113,17 @@ export const INITIAL_PRODUCTS: Product[] = [
       "⏳ مدة الاشتراك: 18 شهراً كاملاً",
       "استخدام غير محدود لنموذج Gemini 1.5 Pro المتطور",
       "إمكانية تغيير كلمة المرور والبيانات الأمنية",
-      "🛡️ ضمان: 3 شهور"
+      "🛡️ ضمان: 3 شهور",
+      "⚠️ غير متوفر حالياً"
     ],
-    "badge": "جاهز فوراً ⚡",
+    "badge": "غير متوفر حالياً ⚠️",
     "popular": false,
     "imageUrl": "/images/products/gemini-pro.jpg",
     "iconType": "gemini",
-    "whatsappMsg": "مرحباً AI Studio، أريد شراء اشتراك Gemini Pro (أكونت جاهز 18 شهر) بسعر 600 جنيه",
+    "whatsappMsg": "مرحباً AI Studio، أستفسر عن توفر اشتراك Gemini Pro (أكونت جاهز 18 شهر) بسعر 600 جنيه",
     "active": true,
     "createdAt": "2026-11-17T00:00:00.000Z",
-    "updatedAt": "2026-11-17T00:00:00.000Z"
+    "updatedAt": "2026-12-09T17:15:00.000Z"
   },
   {
     "id": "super-grok",
