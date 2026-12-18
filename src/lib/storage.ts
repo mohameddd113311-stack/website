@@ -10,6 +10,7 @@ import {
   deleteProductFromSupabase,
   fetchSettingsFromSupabase,
   saveSettingsToSupabase,
+  getLastSupabaseError,
 } from './supabase';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
@@ -22,20 +23,21 @@ let memorySettings: SiteSettings | null = null;
 let lastProductsFetchTime = 0;
 let lastSettingsFetchTime = 0;
 
-// Cache TTL configuration: 1 hour Vercel Data Cache (invalidated immediately on admin edit via revalidateTag)
-export const PRODUCTS_CACHE_TTL_MS = 60 * 1000; // 60 seconds in-memory fallback
-export const SETTINGS_CACHE_TTL_MS = 60 * 1000; // 60 seconds in-memory fallback
+// Cache TTL configuration: short TTL so edits appear quickly across all Vercel serverless instances
+// while still protecting Supabase from traffic spikes. Invalidated immediately on admin edit via revalidateTag.
+export const PRODUCTS_CACHE_TTL_MS = 10 * 1000; // 10 seconds in-memory fallback
+export const SETTINGS_CACHE_TTL_MS = 10 * 1000; // 10 seconds in-memory fallback
 
 const getCachedSupabaseProducts = unstable_cache(
   async () => await fetchProductsFromSupabase(),
   ['supabase-products-v1'],
-  { revalidate: 3600, tags: ['products'] }
+  { revalidate: 30, tags: ['products'] }
 );
 
 const getCachedSupabaseSettings = unstable_cache(
   async () => await fetchSettingsFromSupabase(),
   ['supabase-settings-v1'],
-  { revalidate: 3600, tags: ['settings'] }
+  { revalidate: 30, tags: ['settings'] }
 );
 
 // In-flight request coalescing to prevent thundering herd / duplicate concurrent queries
@@ -113,7 +115,7 @@ export async function loadProductsAsync(forceRefresh: boolean = false): Promise<
   }
 
   // Deduplicate concurrent requests (coalescing)
-  if (activeProductsPromise) {
+  if (!forceRefresh && activeProductsPromise) {
     return activeProductsPromise;
   }
 
@@ -290,34 +292,27 @@ export async function upsertSingleProduct(product: Product): Promise<boolean> {
   const now = new Date().toISOString();
   const productWithTimestamp = { ...product, updatedAt: now };
 
-  // Update memory cache immediately
-  if (memoryProducts !== null) {
-    const idx = memoryProducts.findIndex(p => p.id === product.id);
-    if (idx !== -1) {
-      memoryProducts[idx] = productWithTimestamp;
-    } else {
-      memoryProducts = [productWithTimestamp, ...memoryProducts];
-    }
-    lastProductsFetchTime = Date.now();
+  // Save only this one product to Supabase FIRST (do not poison memory cache on failure)
+  const ok = await saveProductToSupabase(productWithTimestamp);
+  if (!ok) {
+    console.error('upsertSingleProduct: Supabase save failed for', product.id);
+    return false;
   }
 
-  // Save only this one product to Supabase
-  const ok = await saveProductToSupabase(productWithTimestamp);
-  if (ok) {
-    invalidateProductsCache();
-  } else {
-    console.error('upsertSingleProduct: Supabase save failed for', product.id);
-  }
+  invalidateProductsCache();
 
   // Also persist to local file (non-serverless fallback)
   try {
-    if (memoryProducts) {
+    const fresh = await fetchProductsFromSupabase();
+    if (fresh) {
+      memoryProducts = fresh;
+      lastProductsFetchTime = Date.now();
       ensureDataFilesExist();
-      fs.writeFileSync(PRODUCTS_FILE, JSON.stringify(memoryProducts, null, 2), 'utf-8');
+      fs.writeFileSync(PRODUCTS_FILE, JSON.stringify(fresh, null, 2), 'utf-8');
     }
   } catch {}
 
-  return ok;
+  return true;
 }
 
 /**
@@ -325,29 +320,27 @@ export async function upsertSingleProduct(product: Product): Promise<boolean> {
  * Updates in-memory cache immediately.
  */
 export async function deleteSingleProduct(id: string): Promise<boolean> {
-  // Update memory cache immediately
-  if (memoryProducts !== null) {
-    memoryProducts = memoryProducts.filter(p => p.id !== id);
-    lastProductsFetchTime = Date.now();
+  // Delete only this one product from Supabase FIRST (do not poison memory cache on failure)
+  const ok = await deleteProductFromSupabase(id);
+  if (!ok) {
+    console.error('deleteSingleProduct: Supabase delete failed for', id);
+    return false;
   }
 
-  // Delete only this one product from Supabase
-  const ok = await deleteProductFromSupabase(id);
-  if (ok) {
-    invalidateProductsCache();
-  } else {
-    console.error('deleteSingleProduct: Supabase delete failed for', id);
-  }
+  invalidateProductsCache();
 
   // Also persist to local file (non-serverless fallback)
   try {
-    if (memoryProducts) {
+    const fresh = await fetchProductsFromSupabase();
+    if (fresh) {
+      memoryProducts = fresh;
+      lastProductsFetchTime = Date.now();
       ensureDataFilesExist();
-      fs.writeFileSync(PRODUCTS_FILE, JSON.stringify(memoryProducts, null, 2), 'utf-8');
+      fs.writeFileSync(PRODUCTS_FILE, JSON.stringify(fresh, null, 2), 'utf-8');
     }
   } catch {}
 
-  return ok;
+  return true;
 }
 
 /**
@@ -476,8 +469,6 @@ export function loadSettingsSync(): SiteSettings {
  * Throws error if no persistent backend succeeds.
  */
 export async function saveSettingsPersistent(settings: SiteSettings): Promise<SiteSettings> {
-  memorySettings = { ...settings };
-  lastSettingsFetchTime = Date.now();
   let persistentSaveSucceeded = false;
   const errors: string[] = [];
 
@@ -487,7 +478,8 @@ export async function saveSettingsPersistent(settings: SiteSettings): Promise<Si
     if (result) {
       persistentSaveSucceeded = true;
     } else {
-      errors.push("Supabase settings save returned false");
+      const detail = getLastSupabaseError();
+      errors.push(detail ? `Supabase: ${detail}` : "Supabase settings save returned false");
     }
   } catch (e: any) {
     errors.push(`Supabase settings write error: ${e?.message || e}`);
@@ -534,6 +526,10 @@ export async function saveSettingsPersistent(settings: SiteSettings): Promise<Si
       `Errors: ${errors.join('; ') || 'Unknown error - check Supabase key and DATABASE_URL'}`
     );
   }
+
+  memorySettings = { ...settings };
+  lastSettingsFetchTime = Date.now();
+  invalidateSettingsCache();
 
   return memorySettings;
 }

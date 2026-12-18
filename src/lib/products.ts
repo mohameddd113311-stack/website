@@ -423,28 +423,18 @@ export function updateProduct(id: string, productData: Partial<Product>): Produc
 }
 
 export async function updateProductAsync(id: string, productData: Partial<Product>): Promise<Product | null> {
-  const products = await getProductsAsync();
+  // Always read the live Supabase row before merging so stale cache never overwrites fields
+  const products = await getProductsAsync(true);
   const existing = products.find(p => p.id === id);
+
+  if (!existing) {
+    return null;
+  }
 
   const now = new Date().toISOString();
 
-  // If not found in cache, still upsert with provided data (Supabase is source of truth)
-  const base: Product = existing || {
-    id,
-    name: '',
-    category: 'ذكاء اصطناعي',
-    price: '0',
-    billingPeriod: 'شهرياً',
-    description: '',
-    features: [],
-    iconType: 'custom',
-    active: true,
-    createdAt: now,
-    updatedAt: now,
-  };
-
   const updatedProduct: Product = {
-    ...base,
+    ...existing,
     ...productData,
     id,
     updatedAt: now,

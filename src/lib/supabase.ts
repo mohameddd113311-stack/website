@@ -190,6 +190,7 @@ export async function fetchSettingsFromSupabase(): Promise<SiteSettings | null> 
 }
 
 export async function saveSettingsToSupabase(settings: SiteSettings): Promise<boolean> {
+  lastSupabaseError = null;
   try {
     const payload = {
       id: 'default',
@@ -203,11 +204,13 @@ export async function saveSettingsToSupabase(settings: SiteSettings): Promise<bo
       await client.from('site_settings').upsert(payload, { onConflict: 'id' })
     );
     if (error) {
+      lastSupabaseError = `${error.message}${error.code ? ` (code: ${error.code})` : ''}`;
       console.error("Supabase settings upsert error:", error?.message, "code:", error?.code, "detail:", error?.details);
       return false;
     }
     return true;
-  } catch (e) {
+  } catch (e: any) {
+    lastSupabaseError = e?.message || String(e);
     return false;
   }
 }
@@ -221,19 +224,28 @@ export async function uploadImageToSupabaseStorage(
     const bucketName = process.env.SUPABASE_STORAGE_BUCKET || 'product-images';
     const cleanFileName = `${Date.now()}_${fileName.replace(/[^a-zA-Z0-9._-]/g, '')}`;
 
-    const { error } = await supabase.storage
-      .from(bucketName)
-      .upload(cleanFileName, fileBuffer, {
-        contentType: mimeType,
-        upsert: true,
-      });
+    const uploadOp = async (client: SupabaseClient) =>
+      await client.storage
+        .from(bucketName)
+        .upload(cleanFileName, fileBuffer, {
+          contentType: mimeType,
+          upsert: true,
+        });
 
-    if (error) {
-      console.warn("Supabase Storage upload error:", error);
+    let activeClient = supabase;
+    let res = await uploadOp(activeClient);
+    if (res.error && isAuthKeyError(res.error) && (supabaseUrl !== FALLBACK_SUPABASE_URL || supabaseKey !== FALLBACK_SUPABASE_KEY)) {
+      console.warn("Primary Supabase env key failed during storage upload, retrying with fallback key...");
+      activeClient = fallbackSupabase;
+      res = await uploadOp(activeClient);
+    }
+
+    if (res.error) {
+      console.warn("Supabase Storage upload error:", res.error);
       return null;
     }
 
-    const { data: publicUrlData } = supabase.storage
+    const { data: publicUrlData } = activeClient.storage
       .from(bucketName)
       .getPublicUrl(cleanFileName);
 

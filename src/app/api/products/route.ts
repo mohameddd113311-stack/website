@@ -38,7 +38,7 @@ export async function GET(request: Request) {
       headers: {
         'Cache-Control': isFresh
           ? 'no-store, no-cache, must-revalidate, max-age=0'
-          : 'public, s-maxage=120, stale-while-revalidate=300',
+          : 'public, s-maxage=15, stale-while-revalidate=30',
         'X-RateLimit-Limit': String(rateCheck.limit),
         'X-RateLimit-Remaining': String(rateCheck.remaining),
       },
@@ -62,6 +62,7 @@ export async function POST(request: Request) {
       category,
       price,
       originalPrice,
+      stockQuantity,
       billingPeriod,
       description,
       features,
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
       iconType,
       imageUrl,
       whatsappMsg,
+      active,
     } = body;
 
     if (!name || !price || !description) {
@@ -85,11 +87,17 @@ export async function POST(request: Request) {
       ? features.split('\n').map(f => sanitizeInput(f)).filter(Boolean)
       : [];
 
+    const parsedStock =
+      stockQuantity !== undefined && !isNaN(Number(stockQuantity)) && Number(stockQuantity) >= 0
+        ? Math.floor(Number(stockQuantity))
+        : 999;
+
     const newProduct = await addProductAsync({
       name: sanitizeInput(name),
       category: sanitizeInput(category || 'ذكاء اصطناعي'),
       price: sanitizeInput(price),
       originalPrice: originalPrice ? sanitizeInput(originalPrice) : undefined,
+      stockQuantity: parsedStock,
       billingPeriod: sanitizeInput(billingPeriod || 'شهرياً'),
       description: sanitizeInput(description),
       features: cleanFeatures,
@@ -98,7 +106,7 @@ export async function POST(request: Request) {
       iconType: ['gemini', 'chatgpt', 'capcut', 'custom'].includes(iconType) ? iconType : 'custom',
       imageUrl: imageUrl ? sanitizeImageUrl(imageUrl) : undefined,
       whatsappMsg: whatsappMsg ? sanitizeInput(whatsappMsg) : undefined,
-      active: true,
+      active: active !== false,
     });
 
     // Invalidate caches and trigger Next.js page revalidations

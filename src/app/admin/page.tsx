@@ -14,7 +14,7 @@ export default async function AdminPage() {
     redirect('/admin/login');
   }
 
-  const products = await getProductsAsync(false);
+  const products = await getProductsAsync(true);
 
   return <AdminDashboard initialProducts={products} />;
 }

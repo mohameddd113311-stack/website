@@ -37,7 +37,7 @@ export async function GET(request: Request) {
       headers: {
         'Cache-Control': isFresh
           ? 'no-store, no-cache, must-revalidate, max-age=0'
-          : 'public, s-maxage=300, stale-while-revalidate=600',
+          : 'public, s-maxage=15, stale-while-revalidate=30',
         'X-RateLimit-Limit': String(rateCheck.limit),
         'X-RateLimit-Remaining': String(rateCheck.remaining),
       },

@@ -48,11 +48,13 @@ export default function AdminDashboard({ initialProducts }: AdminDashboardProps)
     category: 'ذكاء اصطناعي',
     price: '',
     originalPrice: '',
+    stockQuantity: 999,
     billingPeriod: 'شهرياً',
     description: '',
     featuresText: '',
     badge: '',
     popular: false,
+    active: true,
     iconType: 'gemini' as Product['iconType'],
     imageUrl: '',
     whatsappMsg: '',
@@ -210,11 +212,13 @@ export default function AdminDashboard({ initialProducts }: AdminDashboardProps)
       category: 'ذكاء اصطناعي',
       price: '',
       originalPrice: '',
+      stockQuantity: 999,
       billingPeriod: 'شهرياً',
       description: '',
       featuresText: '',
       badge: '',
       popular: false,
+      active: true,
       iconType: 'gemini',
       imageUrl: '',
       whatsappMsg: '',
@@ -230,11 +234,13 @@ export default function AdminDashboard({ initialProducts }: AdminDashboardProps)
       category: product.category || 'ذكاء اصطناعي',
       price: product.price,
       originalPrice: product.originalPrice || '',
+      stockQuantity: product.stockQuantity ?? 999,
       billingPeriod: product.billingPeriod || 'شهرياً',
       description: product.description,
       featuresText: product.features ? product.features.join('\n') : '',
       badge: product.badge || '',
       popular: Boolean(product.popular),
+      active: product.active !== false,
       iconType: product.iconType || 'custom',
       imageUrl: product.imageUrl || '',
       whatsappMsg: product.whatsappMsg || '',
@@ -378,7 +384,7 @@ export default function AdminDashboard({ initialProducts }: AdminDashboardProps)
         setError(data.error || 'حدث خطأ في تنفيذ العملية');
       }
     } catch (err) {
-      setError('فشل الاتصال بالسيرفر، ولكن تم التحديث احتياطياً');
+      setError('فشل الاتصال بالسيرفر، ولم يتم حفظ التعديلات. يرجى المحاولة مرة أخرى.');
     } finally {
       setLoading(false);
     }
@@ -585,15 +591,27 @@ export default function AdminDashboard({ initialProducts }: AdminDashboardProps)
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
                     <span className="px-2.5 py-1 rounded-lg bg-slate-800 text-[11px] font-semibold text-cyan-400">
                       {product.category || 'عام'}
                     </span>
-                    {product.badge && (
-                      <span className="px-2.5 py-1 rounded-lg bg-purple-500/20 text-purple-300 text-[11px] font-bold">
-                        {product.badge}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {product.active === false && (
+                        <span className="px-2 py-0.5 rounded-lg bg-slate-700 text-slate-300 text-[10px] font-bold">
+                          مخفي
+                        </span>
+                      )}
+                      {product.stockQuantity === 0 && (
+                        <span className="px-2 py-0.5 rounded-lg bg-rose-500/20 text-rose-300 text-[10px] font-bold">
+                          غير متوفر
+                        </span>
+                      )}
+                      {product.badge && (
+                        <span className="px-2.5 py-1 rounded-lg bg-purple-500/20 text-purple-300 text-[11px] font-bold">
+                          {product.badge}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <h3 className="text-lg font-bold text-white mb-2">{product.name}</h3>
@@ -872,7 +890,7 @@ export default function AdminDashboard({ initialProducts }: AdminDashboardProps)
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-white text-sm focus:border-cyan-400"
                   />
                   <span className="text-[10px] text-cyan-400 mt-1 block">
-                    سيظهر بالموقع بالعربي: {formData.price ? (parseFloat(formData.price) * 50) || 0 : 0} ج.م
+                    سيظهر بالموقع بالعربي: {formData.price ? Math.round((parseFloat(formData.price) || 0) * (settings.usdToEgpRate || 50)) : 0} ج.م
                   </span>
                 </div>
 
@@ -1045,16 +1063,53 @@ export default function AdminDashboard({ initialProducts }: AdminDashboardProps)
                 />
               </div>
 
-              <div className="flex items-center gap-2 pt-2">
-                <input
-                  type="checkbox"
-                  id="popular"
-                  checked={formData.popular}
-                  onChange={(e) => setFormData({ ...formData, popular: e.target.checked })}
-                  className="w-4 h-4 rounded border-slate-800 bg-slate-900 text-purple-600 focus:ring-purple-500"
-                />
-                <label htmlFor="popular" className="text-xs font-semibold text-slate-300">
-                  تمييز كمنتج شائع (Popular Card Shadow)
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                <label
+                  htmlFor="inStock"
+                  className="flex items-center gap-2 p-3 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer hover:border-emerald-500/40"
+                >
+                  <input
+                    type="checkbox"
+                    id="inStock"
+                    checked={formData.stockQuantity > 0}
+                    onChange={(e) => setFormData({ ...formData, stockQuantity: e.target.checked ? 999 : 0 })}
+                    className="w-4 h-4 rounded border-slate-800 bg-slate-900 text-emerald-500 focus:ring-emerald-500"
+                  />
+                  <span className="text-xs font-semibold text-slate-200">
+                    متوفر حالياً
+                  </span>
+                </label>
+
+                <label
+                  htmlFor="active"
+                  className="flex items-center gap-2 p-3 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer hover:border-cyan-500/40"
+                >
+                  <input
+                    type="checkbox"
+                    id="active"
+                    checked={formData.active}
+                    onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
+                    className="w-4 h-4 rounded border-slate-800 bg-slate-900 text-cyan-500 focus:ring-cyan-500"
+                  />
+                  <span className="text-xs font-semibold text-slate-200">
+                    ظاهر للزوار
+                  </span>
+                </label>
+
+                <label
+                  htmlFor="popular"
+                  className="flex items-center gap-2 p-3 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer hover:border-purple-500/40"
+                >
+                  <input
+                    type="checkbox"
+                    id="popular"
+                    checked={formData.popular}
+                    onChange={(e) => setFormData({ ...formData, popular: e.target.checked })}
+                    className="w-4 h-4 rounded border-slate-800 bg-slate-900 text-purple-600 focus:ring-purple-500"
+                  />
+                  <span className="text-xs font-semibold text-slate-200">
+                    منتج مميز / شائع
+                  </span>
                 </label>
               </div>
 

@@ -27,7 +27,9 @@ export async function PUT(
     if (body.category) updateData.category = sanitizeInput(body.category);
     if (body.price) updateData.price = sanitizeInput(body.price);
     if (body.originalPrice !== undefined) updateData.originalPrice = body.originalPrice ? sanitizeInput(body.originalPrice) : undefined;
-    if (body.stockQuantity !== undefined) updateData.stockQuantity = Number(body.stockQuantity);
+    if (body.stockQuantity !== undefined && !isNaN(Number(body.stockQuantity)) && Number(body.stockQuantity) >= 0) {
+      updateData.stockQuantity = Math.floor(Number(body.stockQuantity));
+    }
     if (body.billingPeriod) updateData.billingPeriod = sanitizeInput(body.billingPeriod);
     if (body.description) updateData.description = sanitizeInput(body.description);
     if (body.badge !== undefined) updateData.badge = body.badge ? sanitizeInput(body.badge) : undefined;
